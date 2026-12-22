@@ -67,5 +67,7 @@ than a drawing; use plaincard when there is nothing to screenshot or the screens
 ## Errors
 
 plaincard refuses rather than drawing something broken: an unknown part or option, two edges in a
-row, a name too long for the kind, a line too long for two or three lines, or YAML it cannot read
-(usually a colon in unquoted text). The message says what to change.
+row, a name, footer, caption or part label too long for its place, two part labels that would run
+into each other, a line too long for two or three lines, or YAML it cannot read (usually a colon in
+unquoted text). The message says what to change. An edge grows to hold its label, so that one is
+never refused.

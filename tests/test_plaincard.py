@@ -47,6 +47,67 @@ def test_long_text_is_wrapped_or_refused():
         render.svg(spec.parse({"kind": "card", "name": "n" * 80}))
 
 
+def diagram(*items, **more):
+    return render.svg(spec.parse({"kind": "diagram", "diagram": list(items), **more}))
+
+
+def test_a_part_label_that_would_leave_the_canvas_is_refused():
+    row = [{"box": {"text": "46 changes waiting"}}, "arrow", {"box": {"text": "1 change, not testing"}}, "arrow"]
+    fits = re.compile(r"the label on server '(.+)' is too long: (\d+) characters, and (\d+) fit here; shorten it")
+    with pytest.raises(spec.SpecError, match=fits) as err:
+        diagram(*row, {"server": {"label": "the one test machine, taken by housekeeping"}})
+    text, long, limit = fits.search(str(err.value)).groups()
+    assert (text, int(long)) == ("the one test machine, taken by housekeeping", len(text))
+    # the limit it names is the real one: that many characters are drawn, and one more is refused
+    assert "x" * int(limit) in diagram(*row, {"server": {"label": "x" * int(limit)}})
+    with pytest.raises(spec.SpecError, match="too long"):
+        diagram(*row, {"server": {"label": "x" * (int(limit) + 1)}})
+    # the same on the left side, where the first part stands nearest the edge
+    with pytest.raises(spec.SpecError, match="the label on server"):
+        diagram({"server": {"label": "the one test machine, taken by housekeeping"}}, *row[1:3], "arrow", "db")
+
+
+def test_a_label_wider_than_its_part_is_drawn_when_the_space_is_free():
+    assert "a label far wider than its server" in diagram({"server": {"label": "a label far wider than its server"}})
+
+
+def test_two_labels_that_would_meet_are_refused():
+    assert diagram({"doc": {"label": "a message"}}, {"doc": {"label": "a reply"}})
+    with pytest.raises(spec.SpecError, match="'the first message' on doc and 'the second message' on doc run into"):
+        diagram({"doc": {"label": "the first message"}}, {"doc": {"label": "the second message"}})
+
+
+def between(edge):
+    """The space between two parts joined by `edge`: from the first part to the edge, the edge's own
+    length, and from the edge to the second part."""
+    ink = parts.Ink(accent="#d97757")
+    _, _, svg, _ = render.row(spec.parse({"kind": "diagram", "diagram": ["db", edge, "db"]}).diagram, ink)
+    first, second = [float(x) for x in re.findall(r"translate\(([\d.]+) ", svg)]
+    line = re.search(r'x1="([\d.]+)"[^>]*x2="([\d.]+)"', svg.split("</g>")[1])
+    start, end = float(line.group(1)), float(line.group(2))
+    return round(start - first - parts.PARTS["db"](ink).w, 1), round(end - start, 1), round(second - end, 1)
+
+
+def test_an_edge_keeps_the_same_gap_on_both_sides():
+    assert between("line") == between({"arrow": "https"}) == (render.GAP, 130, render.GAP)
+
+
+def test_an_edge_grows_to_hold_its_label():
+    label = "only an accidental row"
+    before, length, after = between({"dots": label})
+    text = len(label) * 18 * render.MONO_EM
+    assert before == after == render.GAP and length > 130 and before + length + after > text
+    assert between({"dots": {"label": label, "length": 300}})[1] == 300, "a longer edge keeps its length"
+    assert between({"dots": "x" * 14})[1] == 130, "a label that fits leaves the edge as it was"
+
+
+def test_a_footer_and_a_caption_that_would_leave_the_canvas_are_refused():
+    with pytest.raises(spec.SpecError, match="the caption .* fit here"):
+        diagram("db", caption="c" * 120)
+    with pytest.raises(spec.SpecError, match="the footer .* fit here"):
+        render.svg(spec.parse({"kind": "card", "name": "x", "footer": "f" * 120}))
+
+
 def test_spec_errors_say_what_to_do():
     with pytest.raises(spec.SpecError, match="unknown part 'rocket'"):
         spec.parse({"kind": "card", "name": "x", "diagram": ["rocket"]})

@@ -76,9 +76,10 @@ default. Any part can take a `label`.
 ## Rules it keeps
 
 The text owns the top of the canvas and the drawing is fitted into the space below it, so text and
-drawing never overlap. A name that does not fit, a line longer than about two lines, an unknown part
-or option, two edges in a row, and YAML it cannot read are all refused with a message that says what
-to change. Colours, fonts and line weights live in one file (`style.py`), so every image can be
+drawing never overlap. An edge grows to hold its label. A name, footer, caption or part label that
+does not fit, two part labels that would meet, a line longer than about two lines, an unknown part or
+option, two edges in a row, and YAML it cannot read are all refused with a message that says what to
+change. Colours, fonts and line weights live in one file (`style.py`), so every image can be
 restyled together by rendering the specs again.
 
 ## Claude Code
