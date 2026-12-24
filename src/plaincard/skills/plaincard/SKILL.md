@@ -1,6 +1,6 @@
 ---
 name: plaincard
-description: Use when a project needs an image people will see - a project card for a portfolio or a repo's social preview, a header banner for a README, a diagram for a README, doc or post, or a square icon - or when replacing such an image. plaincard draws it in one plain, consistent style from a few lines of spec. It is the first option for any image whose audience is people or a community, not the only one.
+description: Use when a project needs an image people will see - a project card for a portfolio or a repo's social preview, a header banner for a README, a diagram for a README, doc or post, or a square icon - or when replacing such an image. Also use when showing a person a before and an after (two screenshots or two texts), so that what changed is marked in both halves. plaincard draws it in one plain, consistent style from a few lines of spec. It is the first option for any image whose audience is people or a community, not the only one.
 ---
 
 # plaincard
@@ -63,6 +63,14 @@ than a drawing; use plaincard when there is nothing to screenshot or the screens
 - Fewer parts read better. Three to five items is usually right.
 - No gradients, glows, emoji or clip art. If a part is missing, use `box: {text: ...}` rather than
   inventing decoration.
+
+## A picture of before and after
+
+To show a person what changed on a page or in a text, do not put two plain pictures side by side. Use
+`plaincard compare BEFORE AFTER -o OUT.png` (two screenshots, or two text files, or two texts with
+`--text`), or the MCP tool `compare_images`. It marks what changed in both halves with one colour and
+shows only the parts around a change. Take both screenshots at the same width and from the top of the
+page. Open the result and check that the marks sit on the change you mean before you send it.
 
 ## Errors
 

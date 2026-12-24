@@ -22,6 +22,7 @@ projects can make an image in the same style.
 ```bash
 pip install plaincard            # the command and the Python API
 pip install 'plaincard[mcp]'     # also the MCP server
+pip install 'plaincard[compare]' # also the comparison of two pictures (Pillow and numpy)
 ```
 
 PNG export uses a local Chrome or Chromium (set `PLAINCARD_CHROME` to choose one). Without a
@@ -64,6 +65,33 @@ render_file(".plaincard/sqlgate.yaml", "images")
 render_spec({"kind": "icon", "diagram": ["db"]}, "images", "db")
 ```
 
+## Show what changed
+
+`plaincard compare` puts a before and an after into one picture and marks what changed in both, with
+the same colour.
+
+```bash
+plaincard compare before.png after.png -o change.png     # two screenshots of a page
+plaincard compare before.md after.md -o change.png       # two texts, with the changed words marked
+plaincard compare --text "Pay now" "Pay later" -o change.png
+```
+
+![A shop page before and after, with the new notice, the new price and the new button marked](images/compare.png)
+
+- The pictures are lined up by their content. When a new line pushes the rest of a page down, only the
+  new line is marked, and a dashed line in the other half shows where it goes. A word that moved to
+  the next line is not a change either.
+- The result is narrow and shows only the parts around a change, so that one changed word can be read
+  on a phone. `--whole` keeps everything.
+- Two pictures of different widths are refused, because their text wraps differently. `--fit` scales
+  the wider one down and says which one it was. Different heights are fine.
+- When nothing changed, the command says so, writes no picture and exits with 1.
+- `--accent` sets the colour of the marks and `--labels` the words over the two halves.
+
+It compares pixels and does not read the text. In very small type, a change of two letters that look
+almost the same (rn and m) can be missed, and a photo or a page over a gradient gets coarser marks. For a page,
+take both screenshots at the same width and from the top.
+
 ## Parts
 
 pane, panes (a grid with one highlighted), terminal, phone (`model: ios` or `android`, or
@@ -85,8 +113,8 @@ restyled together by rendering the specs again.
 ## Claude Code
 
 The repository is a Claude Code plugin. It adds a `plaincard` skill (when to make an image and how
-to write a good spec), a `/plaincard` command, and an MCP server with `render_image`, `list_parts`
-and `example`.
+to write a good spec), a `/plaincard` command, and an MCP server with `render_image`, `list_parts`,
+`example` and `compare_images`.
 
 ```bash
 claude plugin install /path/to/plaincard   # or add it from a marketplace that lists it

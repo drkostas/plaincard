@@ -3,13 +3,15 @@
     plaincard render SPEC [SPEC ...] [-o DIR] [--no-png]
     plaincard parts            the parts and edges a diagram can use
     plaincard example [KIND]   a starting spec to copy
+    plaincard compare BEFORE AFTER -o OUT.png   both in one picture, with what changed marked
 """
 from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
-from plaincard import __version__, parts, render_file, style
+from plaincard import __version__, compare, parts, render_file, style
 from plaincard.spec import SpecError
 
 EXAMPLES = {
@@ -48,6 +50,29 @@ diagram:
 }
 
 
+PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
+
+
+def _compare(a) -> int:
+    more = {"accent": a.accent, "labels": tuple(a.labels), "whole": a.whole}
+    try:
+        are_pictures = [not a.text and Path(p).suffix.lower() in PICTURES for p in (a.before, a.after)]
+        if all(are_pictures):
+            done = compare.pictures(a.before, a.after, a.out, fit=a.fit, **more)
+        elif any(are_pictures):
+            raise ValueError("one side is a picture and the other is not")
+        else:
+            sides = [p if a.text else Path(p).read_text() for p in (a.before, a.after)]
+            done = compare.texts(*sides, a.out, **more)
+    except (ValueError, RuntimeError, OSError) as err:
+        print(f"plaincard: {err}", file=sys.stderr)
+        return 1
+    for note in done.notes:
+        print(f"note: {note}")
+    print(f"{done.path} ({done.changes} change{'s' if done.changes != 1 else ''} marked)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="plaincard", description=__doc__.splitlines()[0])
     ap.add_argument("--version", action="version", version=f"plaincard {__version__}")
@@ -59,6 +84,18 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("parts", help="list the parts, edges, accents and kinds")
     e = sub.add_parser("example", help="print a starting spec")
     e.add_argument("kind", nargs="?", default="card", choices=list(EXAMPLES))
+    c = sub.add_parser("compare", help="put a before and an after into one picture and mark what changed",
+                       description="Two pictures of the same page, or two text files. With --text the two "
+                                   "arguments are the texts themselves.")
+    c.add_argument("before")
+    c.add_argument("after")
+    c.add_argument("-o", "--out", required=True, help="the PNG to write")
+    c.add_argument("--text", action="store_true", help="BEFORE and AFTER are texts, not files")
+    c.add_argument("--fit", action="store_true", help="scale the wider picture down when the widths differ")
+    c.add_argument("--whole", action="store_true", help="show everything, not only the parts around a change")
+    c.add_argument("--accent", default="amber", help="the colour of the marks (default: amber)")
+    c.add_argument("--labels", nargs=2, default=("Before", "After"), metavar=("BEFORE", "AFTER"),
+                   help="the words above the two halves")
     a = ap.parse_args(argv)
 
     if a.cmd == "parts":
@@ -72,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "example":
         print(EXAMPLES[a.kind], end="")
         return 0
+    if a.cmd == "compare":
+        return _compare(a)
     rc = 0
     for path in a.specs:
         try:
