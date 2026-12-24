@@ -72,6 +72,14 @@ To show a person what changed on a page or in a text, do not put two plain pictu
 shows only the parts around a change. Take both screenshots at the same width and from the top of the
 page. Open the result and check that the marks sit on the change you mean before you send it.
 
+Know what it does not do well, because a missed change leaves no mark:
+
+- It compares pixels and does not read. In very small type (13 pixels) "modern" against "modem" was
+  missed.
+- Two screenshots of the same page at different scroll positions get many marks. It then says that
+  the pictures may not show the same place.
+- The pictures of a page over a colour gradient get coarser marks.
+
 ## Errors
 
 plaincard refuses rather than drawing something broken: an unknown part or option, two edges in a
