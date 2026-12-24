@@ -274,3 +274,10 @@ def test_the_assistant_tool_compares_and_answers_a_refusal(tmp_path, drawn):
     paths = {"before": str(tmp_path / "a.png"), "out": str(tmp_path / "c.png")}
     assert call(after=str(tmp_path / "b.png"), **paths)["changes"] == 1
     assert "nothing to mark" in call(after=str(tmp_path / "a.png"), **paths)["reason"]
+
+
+def test_without_pillow_it_says_what_to_install(tmp_path, monkeypatch, capsys):
+    monkeypatch.setitem(__import__("sys").modules, "PIL", None)
+    for args in (["--text", "a", "b"], [str(tmp_path / "a.png"), str(tmp_path / "b.png")]):
+        assert cli.main(["compare", *args, "-o", str(tmp_path / "c.png")]) == 1
+        assert "plaincard[compare]" in capsys.readouterr().err

@@ -22,7 +22,7 @@ projects can make an image in the same style.
 ```bash
 pip install plaincard            # the command and the Python API
 pip install 'plaincard[mcp]'     # also the MCP server
-pip install 'plaincard[compare]' # also the comparison of two pictures (Pillow and numpy)
+pip install 'plaincard[compare]' # also the compare command (Pillow and numpy)
 ```
 
 PNG export uses a local Chrome or Chromium (set `PLAINCARD_CHROME` to choose one). Without a

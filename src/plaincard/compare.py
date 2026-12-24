@@ -42,12 +42,16 @@ def _esc(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
-def _open(path: str | Path):
+def _pillow():
     try:
-        from PIL import Image  # noqa: PLC0415 - only a comparison of pictures needs it
+        from PIL import Image  # noqa: PLC0415 - only a comparison needs it
+        return Image
     except ImportError as e:
-        raise RuntimeError("comparing pictures needs Pillow and numpy: "
-                           "pip install 'plaincard[compare]'") from e
+        raise RuntimeError("compare needs Pillow and numpy: pip install 'plaincard[compare]'") from e
+
+
+def _open(path: str | Path):
+    Image = _pillow()
     with Image.open(path) as im:
         im = im.convert("RGBA")
         plain = Image.new("RGB", im.size, "white")
@@ -252,6 +256,7 @@ def _html(pieces: list[diff.Piece], colour: str, whole: bool) -> tuple[str, int]
 def texts(before: str, after: str, out: str | Path, accent: str | None = "amber",
           labels: tuple[str, str] = ("Before", "After"), whole: bool = False) -> Result:
     """Write one PNG with both texts and the changed words marked in each."""
+    _pillow()                                        # before the work, not after it
     colour, out = style.accent(accent), Path(out)
     left, right = diff.texts(before, after)
     count = max(sum(c for _, c in left), sum(c for _, c in right))
@@ -277,7 +282,8 @@ def texts(before: str, after: str, out: str | Path, accent: str | None = "amber"
 
 def _shorten(path: Path) -> None:
     """Cut the empty room under the last line, which was reserved before the browser wrapped the text."""
-    from PIL import Image, ImageChops  # noqa: PLC0415
+    from PIL import ImageChops  # noqa: PLC0415
+    Image = _pillow()
     with Image.open(path) as im:
         im = im.convert("RGB")
     box = ImageChops.difference(im, Image.new("RGB", im.size, im.getpixel((0, 0)))).getbbox()
