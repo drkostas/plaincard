@@ -1,4 +1,5 @@
-"""plaincard as an MCP server: render an image from a spec, list the parts, show an example.
+"""plaincard as an MCP server: render an image from a spec, list the parts, show an example, and
+compare a before with an after.
 
     plaincard-mcp            (stdio; needs `pip install 'plaincard[mcp]'`)
 """
@@ -12,7 +13,7 @@ from pathlib import Path
 def build():
     from mcp.server.fastmcp import FastMCP  # noqa: PLC0415 - optional dependency
 
-    from plaincard import cli, parts, render_spec, style  # noqa: PLC0415
+    from plaincard import cli, compare, parts, render_spec, style  # noqa: PLC0415
     from plaincard.spec import SpecError  # noqa: PLC0415
 
     mcp = FastMCP("plaincard")
@@ -41,6 +42,26 @@ def build():
     def example(kind: str = "card") -> str:
         """A starting spec for a kind: card, banner, diagram or icon."""
         return cli.EXAMPLES.get(kind, cli.EXAMPLES["card"])
+
+    @mcp.tool()
+    def compare_images(before: str, after: str, out: str, text: bool = False, fit: bool = False,
+                       whole: bool = False, accent: str = "amber") -> str:
+        """Put a before and an after into one PNG and mark what changed in both, for a person to look
+        at. `before` and `after` are the paths of two pictures of the same page at the same width, or
+        two texts when `text` is true. `out` is the PNG to write. `fit` scales the wider picture down
+        when the widths differ, and `whole` shows everything instead of the parts around a change.
+        Returns the path, the number of changes and any notes, or the reason it cannot. Open the PNG
+        and look at it before using it."""
+        try:
+            target = Path(out).expanduser()
+            if text:
+                done = compare.texts(before, after, target, accent=accent, whole=whole)
+            else:
+                done = compare.pictures(Path(before).expanduser(), Path(after).expanduser(), target,
+                                        accent=accent, fit=fit, whole=whole)
+            return json.dumps({"ok": True, "file": str(done.path), "changes": done.changes, "notes": done.notes})
+        except (RuntimeError, ValueError, OSError) as e:
+            return json.dumps({"ok": False, "reason": str(e)})
 
     return mcp
 
