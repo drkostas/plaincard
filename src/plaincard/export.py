@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -76,10 +77,33 @@ def _last_line(path: Path) -> str:
     return lines[-1][:200] if lines else ""
 
 
+def _signal_group(leader: int, sig: int) -> None:
+    try:
+        os.killpg(leader, sig)
+    except (ProcessLookupError, PermissionError):
+        pass        # nothing of the group is left (macOS says PermissionError for one that has only just ended)
+
+
+def _stop(proc: subprocess.Popen, patience: float = 5) -> None:
+    """End the browser and every helper process it started.
+
+    ⚠️ A stopped Chrome leaves some of its renderer helpers running, about 55 MB each, and they do not end by
+    themselves. They stay in the process group of the browser, which `start_new_session` made its own, so the
+    group is what gets stopped, also when the browser ended before."""
+    if proc.poll() is None:
+        _signal_group(proc.pid, signal.SIGTERM)
+        try:
+            proc.wait(patience)
+        except subprocess.TimeoutExpired:
+            pass
+    _signal_group(proc.pid, signal.SIGKILL)
+    proc.wait()
+
+
 def _launch(browser: str, svg_path: Path, png_path: Path, w: int, h: int, scale: int,
             timeout: float) -> str | None:
     """One launch. None when it wrote a complete PNG, otherwise what went wrong."""
-    # a helper process can outlive the browser for a moment, so a profile it still holds stays
+    # a file that a helper still holds for a moment does not stop the clean-up
     with tempfile.TemporaryDirectory(prefix="plaincard-chrome-",
                                      ignore_cleanup_errors=True) as profile:
         log = Path(profile) / "stderr.log"
@@ -88,7 +112,7 @@ def _launch(browser: str, svg_path: Path, png_path: Path, w: int, h: int, scale:
                 [browser, *QUIET_FLAGS, f"--user-data-dir={profile}",
                  f"--force-device-scale-factor={scale}", f"--window-size={w},{h}",
                  f"--screenshot={png_path}", svg_path.resolve().as_uri()],
-                stdout=subprocess.DEVNULL, stderr=err)
+                stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
             end = time.monotonic() + timeout
             why = None
             try:
@@ -107,13 +131,7 @@ def _launch(browser: str, svg_path: Path, png_path: Path, w: int, h: int, scale:
                         break
                     time.sleep(0.1)
             finally:
-                if proc.poll() is None:
-                    proc.terminate()
-                    try:
-                        proc.wait(5)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait()
+                _stop(proc)
         said = _last_line(log)
         return f"{why} (its last message was: {said})" if said else why
 
