@@ -228,3 +228,38 @@ def test_png_stops_a_browser_that_writes_and_does_not_exit(tmp_path, monkeypatch
     start = time.monotonic()
     out = export.png(svg, tmp_path / "card.png", timeout=20)
     assert out.exists() and time.monotonic() - start < 10 and len(launches()) == 1
+
+
+HELPER = '''#!{python}
+import os, signal, subprocess, sys
+helper = subprocess.Popen([sys.executable, "-c",
+                           "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"])
+with open({pids!r}, "a") as f:
+    f.write(f"{{helper.pid}}\\n")
+os.execv({stub!r}, [{stub!r}, *sys.argv[1:]])
+'''
+
+
+@pytest.mark.parametrize("plan", [["write-and-stay"], ["write"], ["exit", "write"]])
+def test_png_leaves_no_helper_process_of_the_browser(tmp_path, monkeypatch, plan):
+    import os
+    import sys
+    import time
+    svg, launches = stub_browser(tmp_path, monkeypatch, plan)
+    pids, front = tmp_path / "helpers", tmp_path / "browser-with-a-helper"
+    front.write_text(HELPER.format(python=sys.executable, pids=str(pids), stub=str(tmp_path / "browser")))
+    front.chmod(0o755)
+    monkeypatch.setenv("PLAINCARD_CHROME", str(front))
+    export.png(svg, tmp_path / "card.png", timeout=20)
+
+    def alive(pid):
+        try:
+            os.kill(pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+    helpers = [int(p) for p in pids.read_text().split()]
+    end = time.monotonic() + 5
+    while any(map(alive, helpers)) and time.monotonic() < end:
+        time.sleep(0.05)              # a stopped process whose parent has gone is cleared away in a moment
+    assert len(helpers) == len(plan) == len(launches()) and not any(map(alive, helpers))
