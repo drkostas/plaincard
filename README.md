@@ -92,6 +92,16 @@ It compares pixels and does not read the text. In very small type, a change of t
 almost the same (rn and m) can be missed, and a photo or a page over a gradient gets coarser marks. For a page,
 take both screenshots at the same width and from the top.
 
+A program that draws the comparison itself, for example as a web page, can ask for the changes of a long markdown
+text. Each passage has the headings it stands under and both sides in pieces, and each piece says whether it changed.
+
+```python
+from plaincard import diff
+
+for passage in diff.passages(old_text, new_text):
+    print(passage.heading, passage.before, passage.after)
+```
+
 ## Parts
 
 pane, panes (a grid with one highlighted), terminal, phone (`model: ios` or `android`, or
