@@ -441,7 +441,8 @@ _OWN_LINE = re.compile(r"\s*(?:[-*+]|\d+[.)]|>|\|)(?:\s|$|[^\s*])")
 
 def _blocks(text: str) -> list[tuple[str, str]]:
     """The paragraphs, list items, table rows and code blocks of a markdown text, each with the headings above it. The lines
-    of a paragraph become one, so a paragraph whose lines only broke elsewhere is the same paragraph."""
+    of a paragraph become one, so a paragraph whose lines only broke elsewhere is the same paragraph. One that
+    begins further to the right is not."""
     out: list[tuple[str, str]] = []
     path: list[tuple[int, str]] = []
     lines: list[str] = []
@@ -473,7 +474,8 @@ def _blocks(text: str) -> list[tuple[str, str]]:
         else:
             if _OWN_LINE.match(line):
                 close()
-            lines.append(line.strip())
+            # the spaces before the first line are kept: they put an item under another one, or make a paragraph code
+            lines.append(line.strip() if lines else line.rstrip())
     close("\n" if fence else " ")
     return out
 

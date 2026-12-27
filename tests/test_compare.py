@@ -255,6 +255,23 @@ def test_a_paragraph_whose_lines_break_elsewhere_is_no_change():
     assert diff.passages(LONG, LONG.replace("to the\nguide", "to\nthe guide")) == []
 
 
+def test_an_item_that_moves_out_from_under_another_is_a_change():
+    found = diff.passages("- Stop always.\n  - Not at night.\n", "- Stop always.\n- Not at night.\n")
+    assert [(_said(p.before)[0], _said(p.after)[0]) for p in found] == [("  - Not at night.", "- Not at night.")]
+    assert any(changed for _, changed in found[0].before + found[0].after)
+
+
+def test_a_paragraph_that_becomes_code_is_a_change():
+    found = diff.passages(LONG, LONG.replace("Pay the order now.", "    Pay the order now."))
+    assert [(p.heading, _said(p.before)[0], _said(p.after)[0]) for p in found] == [
+        ("Guide > Paying", "Pay the order now.", "    Pay the order now.")]
+    assert any(changed for _, changed in found[0].before + found[0].after)
+
+
+def test_an_indented_item_whose_lines_break_elsewhere_is_no_change():
+    assert diff.passages("- one\n  - two and\n    three\n", "- one\n  - two\n    and three\n") == []
+
+
 def test_an_added_and_a_removed_passage_stand_on_one_side_only():
     added = diff.passages(LONG, LONG.replace("- by bank\n", "- by bank\n- with a voucher from a friend\n"))
     assert [(p.heading, p.before, _said(p.after)[0]) for p in added] == [
