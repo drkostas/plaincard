@@ -237,6 +237,72 @@ def test_texts_in_another_script_are_compared_by_word():
     assert [t for t, c in left if c] == ["αύριο"] and [t for t, c in right if c] == ["σήμερα"]
 
 
+LONG = "# Guide\n\nWelcome to the\nguide.\n\n## Paying\n\nPay the order now.\n\n- by card\n- by bank\n\n## Sending\n\nWe send it by post.\n"
+
+
+def _said(pieces):
+    return "".join(t for t, _ in pieces), [t for t, changed in pieces if changed]
+
+
+def test_passages_name_the_heading_and_mark_the_words():
+    found = diff.passages(LONG, LONG.replace("order now", "order next week"))
+    assert [p.heading for p in found] == ["Guide > Paying"]
+    assert _said(found[0].before) == ("Pay the order now.", ["now"])
+    assert _said(found[0].after) == ("Pay the order next week.", ["next week"])
+
+
+def test_a_paragraph_whose_lines_break_elsewhere_is_no_change():
+    assert diff.passages(LONG, LONG.replace("to the\nguide", "to\nthe guide")) == []
+
+
+def test_an_item_that_moves_out_from_under_another_is_a_change():
+    found = diff.passages("- Stop always.\n  - Not at night.\n", "- Stop always.\n- Not at night.\n")
+    assert [(_said(p.before)[0], _said(p.after)[0]) for p in found] == [("  - Not at night.", "- Not at night.")]
+    assert any(changed for _, changed in found[0].before + found[0].after)
+
+
+def test_a_paragraph_that_becomes_code_is_a_change():
+    found = diff.passages(LONG, LONG.replace("Pay the order now.", "    Pay the order now."))
+    assert [(p.heading, _said(p.before)[0], _said(p.after)[0]) for p in found] == [
+        ("Guide > Paying", "Pay the order now.", "    Pay the order now.")]
+    assert any(changed for _, changed in found[0].before + found[0].after)
+
+
+def test_an_indented_item_whose_lines_break_elsewhere_is_no_change():
+    assert diff.passages("- one\n  - two and\n    three\n", "- one\n  - two\n    and three\n") == []
+
+
+def test_an_added_and_a_removed_passage_stand_on_one_side_only():
+    added = diff.passages(LONG, LONG.replace("- by bank\n", "- by bank\n- with a voucher from a friend\n"))
+    assert [(p.heading, p.before, _said(p.after)[0]) for p in added] == [
+        ("Guide > Paying", [], "- with a voucher from a friend")]
+    gone = diff.passages(LONG, LONG.replace("We send it by post.\n", ""))
+    assert [(p.heading, _said(p.before)[0], p.after) for p in gone] == [("Guide > Sending", "We send it by post.", [])]
+
+
+def test_a_new_paragraph_beside_an_edited_one_does_not_hide_the_edit():
+    after = LONG.replace("Pay the order now.", "Everything here is optional reading.\n\nPay the order today.")
+    found = diff.passages(LONG, after)
+    assert [(_said(p.before)[1], _said(p.after)[1]) for p in found] == [
+        ([], ["Everything here is optional reading."]), (["now"], ["today"])]
+
+
+def test_a_code_block_is_one_passage_and_keeps_its_lines():
+    a = "Run this.\n\n```\n# not a heading\n\nmake build\n```\n"
+    found = diff.passages(a, a.replace("make build", "make test"))
+    assert [p.heading for p in found] == [""]
+    assert _said(found[0].after) == ("```\n# not a heading\n\nmake test\n```", ["test"])
+
+
+def test_the_two_sides_together_are_the_whole_of_what_changed():
+    a, b = "\n\n".join(f"One {n} and two." for n in range(9)), "\n\n".join(f"One {n} or two." for n in range(4, 13))
+    found = diff.passages(a, b)
+    old = {_said(p.before)[0] for p in found if p.before}
+    new = {_said(p.after)[0] for p in found if p.after}
+    assert set(a.split("\n\n")) - set(b.split("\n\n")) <= old
+    assert set(b.split("\n\n")) - set(a.split("\n\n")) <= new
+
+
 def test_long_texts_leave_out_what_did_not_change(tmp_path, monkeypatch, drawn):
     monkeypatch.setattr(compare, "_shorten", lambda p: None)
     a = "\n".join(f"paragraph {n}" for n in range(30))

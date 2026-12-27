@@ -424,3 +424,109 @@ def texts(before: str, after: str) -> tuple[list[Piece], list[Piece]]:
         put(left, a[i1:i2], op != "equal" or bridge)
         put(right, b[j1:j2], op != "equal" or bridge)
     return left, right
+
+
+@dataclass
+class Passage:
+    """One place where two texts differ. `before` or `after` is empty where the passage exists in one text only."""
+    heading: str                     # the headings it stands under, "" before the first one
+    before: list[Piece]
+    after: list[Piece]
+
+
+_HEADING = re.compile(r"(#{1,6})\s+(.+?)\s*#*$")
+_FENCE = re.compile(r"\s*(```|~~~)")
+_OWN_LINE = re.compile(r"\s*(?:[-*+]|\d+[.)]|>|\|)(?:\s|$|[^\s*])")
+
+
+def _blocks(text: str) -> list[tuple[str, str]]:
+    """The paragraphs, list items, table rows and code blocks of a markdown text, each with the headings above it. The lines
+    of a paragraph become one, so a paragraph whose lines only broke elsewhere is the same paragraph. One that
+    begins further to the right is not."""
+    out: list[tuple[str, str]] = []
+    path: list[tuple[int, str]] = []
+    lines: list[str] = []
+    fence = ""
+
+    def close(join: str = " ") -> None:
+        body = join.join(lines)
+        lines.clear()
+        if body.strip():
+            out.append((" > ".join(t for _, t in path), body))
+
+    for line in text.splitlines():
+        mark = _FENCE.match(line)
+        if fence:
+            lines.append(line)
+            if mark and mark[1] == fence:
+                fence = ""
+                close("\n")
+        elif mark:
+            close()
+            fence = mark[1]
+            lines.append(line)
+        elif m := _HEADING.match(line):
+            close()
+            path = [h for h in path if h[0] < len(m[1])] + [(len(m[1]), m[2])]
+            out.append((" > ".join(t for _, t in path), line.strip()))
+        elif not line.strip():
+            close()
+        else:
+            if _OWN_LINE.match(line):
+                close()
+            # the spaces before the first line are kept: they put an item under another one, or make a paragraph code
+            lines.append(line.strip() if lines else line.rstrip())
+    close("\n" if fence else " ")
+    return out
+
+
+#: Two paragraphs that share less than this read as one taken away and one added, not as an edit.
+ALIKE = 0.4
+
+
+def _partners(old: list[str], new: list[str]) -> list[tuple[int | None, int | None]]:
+    """Which old paragraph became which new one, in order. One without a partner stands alone."""
+    score = [[0.0] * len(new) for _ in old]
+    for i, a in enumerate(old):
+        words = SequenceMatcher(None, autojunk=False)
+        words.set_seq2(a.split())
+        for j, b in enumerate(new):
+            words.set_seq1(b.split())
+            if words.real_quick_ratio() >= ALIKE and words.quick_ratio() >= ALIKE:
+                score[i][j] = words.ratio()
+    best = [[0.0] * (len(new) + 1) for _ in range(len(old) + 1)]
+    for i in range(len(old) - 1, -1, -1):
+        for j in range(len(new) - 1, -1, -1):
+            pair = score[i][j] + best[i + 1][j + 1] if score[i][j] >= ALIKE else 0.0
+            best[i][j] = max(pair, best[i + 1][j], best[i][j + 1])
+    out: list[tuple[int | None, int | None]] = []
+    i = j = 0
+    while i < len(old) and j < len(new):
+        if score[i][j] >= ALIKE and best[i][j] == score[i][j] + best[i + 1][j + 1]:
+            out.append((i, j))
+            i, j = i + 1, j + 1
+        elif best[i][j] == best[i + 1][j]:
+            out.append((i, None))
+            i += 1
+        else:
+            out.append((None, j))
+            j += 1
+    return out + [(n, None) for n in range(i, len(old))] + [(None, n) for n in range(j, len(new))]
+
+
+def passages(before: str, after: str) -> list[Passage]:
+    """The places where two long markdown texts differ, in order. Paragraphs are lined up first and words are compared only
+    inside a paragraph that changed, so a text of hundreds of kilobytes takes a moment."""
+    a, b = _blocks(before), _blocks(after)
+    out: list[Passage] = []
+    for op, i1, i2, j1, j2 in SequenceMatcher(None, [t for _, t in a], [t for _, t in b], autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        for i, j in _partners([t for _, t in a[i1:i2]], [t for _, t in b[j1:j2]]):
+            if i is not None and j is not None:
+                left, right = texts(a[i1 + i][1], b[j1 + j][1])
+            else:
+                left = [] if i is None else [(a[i1 + i][1], True)]
+                right = [] if j is None else [(b[j1 + j][1], True)]
+            out.append(Passage(b[j1 + j][0] if j is not None else a[i1 + i][0], left, right))
+    return out
