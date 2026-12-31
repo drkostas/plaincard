@@ -1,5 +1,5 @@
-"""plaincard as an MCP server: render an image from a spec, list the parts, show an example, and
-compare a before with an after.
+"""plaincard as an MCP server: render an image from a spec, list the parts, show an example,
+compare a before with an after, and check that the words in a picture can be read on a phone.
 
     plaincard-mcp            (stdio; needs `pip install 'plaincard[mcp]'`)
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 def build():
     from mcp.server.fastmcp import FastMCP  # noqa: PLC0415 - optional dependency
 
-    from plaincard import cli, compare, parts, render_spec, style  # noqa: PLC0415
+    from plaincard import cli, compare, parts, readable, render_spec, style  # noqa: PLC0415
     from plaincard.spec import SpecError  # noqa: PLC0415
 
     mcp = FastMCP("plaincard")
@@ -61,6 +61,19 @@ def build():
                                         accent=accent, fit=fit, whole=whole)
             return json.dumps({"ok": True, "file": str(done.path), "changes": done.changes, "notes": done.notes})
         except (RuntimeError, ValueError, OSError) as e:
+            return json.dumps({"ok": False, "reason": str(e)})
+
+    @mcp.tool()
+    def check_image(path: str, kind: str, language: str = "en") -> str:
+        """Say whether the words in a picture can be read on a phone. `kind` is made (drawn for the reader, the
+        only kind that is judged), sent (by the reader), screenshot or photo. The verdict is ok, refused, not
+        judged or unknown, `said` names each word that is too small or too pale and the size it needs, and
+        `total` is how many words were read. A picture with Greek needs the language named (`language` "el"),
+        and is then unknown, because the reader does not know Greek. Without it Greek words can be missed."""
+        try:
+            answer = readable.check(Path(path).expanduser(), kind, language=language)
+            return json.dumps({"ok": True, **answer, "said": readable.said(answer)}, ensure_ascii=False)
+        except ValueError as e:
             return json.dumps({"ok": False, "reason": str(e)})
 
     return mcp

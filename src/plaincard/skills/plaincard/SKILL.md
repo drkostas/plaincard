@@ -80,6 +80,14 @@ Know what it does not do well, because a missed change leaves no mark:
   the pictures may not show the same place.
 - The pictures of a page over a colour gradient get coarser marks.
 
+## Can it be read on a phone?
+
+When a picture will be read on a phone, run `plaincard check --kind made PICTURE` (or the MCP tool
+`check_image`) before you send it. It names each word that is too small or too pale and the size it needs. On
+a drawing 800 wide, letters need about 27 to have 12 dots on a phone. Say honestly what the picture is, because only
+`made` is judged (`sent`, `screenshot` and `photo` are not). Name the language when the words are not English. Greek
+(`--language el`) is always unknown, and without the name its words can be missed. It needs macOS.
+
 ## Errors
 
 plaincard refuses rather than drawing something broken: an unknown part or option, two edges in a

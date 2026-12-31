@@ -23,6 +23,7 @@ projects can make an image in the same style.
 pip install plaincard            # the command and the Python API
 pip install 'plaincard[mcp]'     # also the MCP server
 pip install 'plaincard[compare]' # also the compare command (Pillow and numpy)
+pip install 'plaincard[check]'   # also the check command (macOS)
 ```
 
 PNG export uses a local Chrome or Chromium (set `PLAINCARD_CHROME` to choose one). Without a
@@ -102,6 +103,38 @@ for passage in diff.passages(old_text, new_text):
     print(passage.heading, passage.before, passage.after)
 ```
 
+## Can its words be read on a phone?
+
+A drawing that looks good on a large screen is often shown 358 dots wide on a phone, and its small lines
+are lost. `plaincard check` reads the words in a picture and says which ones are too small or too pale, and
+the size they need.
+
+```bash
+plaincard check --kind made chart.png
+```
+
+```
+refused: chart.png (9 words read, 4 of them cannot be read)
+  "measured in one week" is 9.9 dots high on a phone and needs 12, so draw it at 27 instead of 22 (pixels of this file), 1.22 times as large
+```
+
+- Letters need a size of 12 dots at the shown width (`--width`, 358 if not given) and a contrast of 4.5 with
+  the colour directly behind them, the limit of WCAG 2 level AA for ordinary text.
+- `--kind` has to be given. Only a picture that was `made` for the reader is judged. One that the reader
+  `sent`, a `screenshot` and a `photo` are never refused.
+- The exit code is 1 when a picture is refused, and 2 when one is unknown and none is refused. Unknown is
+  the answer for everything that could not be checked, and never means that the picture is fine.
+- One sign alone that is only pale is listed and does not refuse the picture, because the head of a drawn
+  arrow is often read as a letter.
+- It runs on macOS only, with the system's own text reader, and nothing leaves the machine. It reads English
+  unless `--language` names another language. Greek is one that the reader does not know. A picture with Greek
+  needs `--language el`, which answers unknown, and without it the Greek words can be missed. The answer says
+  how many words were read.
+- An SVG that macOS draws differently from a browser is unknown. Check the PNG instead.
+
+From Python, `readable.check(path, "made")` gives the answer as a dict, and `readable.said(answer)` the
+sentences.
+
 ## Parts
 
 pane, panes (a grid with one highlighted), terminal, phone (`model: ios` or `android`, or
@@ -124,7 +157,7 @@ restyled together by rendering the specs again.
 
 The repository is a Claude Code plugin. It adds a `plaincard` skill (when to make an image and how
 to write a good spec), a `/plaincard` command, and an MCP server with `render_image`, `list_parts`,
-`example` and `compare_images`.
+`example`, `compare_images` and `check_image`.
 
 ```bash
 claude plugin install /path/to/plaincard   # or add it from a marketplace that lists it
