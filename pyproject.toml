@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plaincard"
-version = "0.3.0"
+version = "0.4.0"
 description = "Plain, consistent images for projects (cards, README banners, diagrams, icons) from a few lines of spec"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -24,6 +24,7 @@ plaincard-mcp = "plaincard.mcp_server:main"
 [project.optional-dependencies]
 mcp = ["mcp>=1.2,<2"]
 compare = ["pillow>=10.1", "numpy>=1.26"]
+check = ["pillow>=10.1", "numpy>=1.26", "pyobjc-framework-Vision>=10; sys_platform == 'darwin'", "pyobjc-framework-Cocoa>=10; sys_platform == 'darwin'"]
 test = ["pytest>=8", "pillow>=10.1", "numpy>=1.26"]
 
 [tool.setuptools.packages.find]
